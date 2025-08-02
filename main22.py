@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from collections import UserDict
 import pickle
+from abc import ABC, abstractmethod
 
 
 class Field:
@@ -29,7 +30,6 @@ class Birthday(Field):
             super().__init__(value)
         except ValueError:
             raise ValueError("Invalid date format. Use DD.MM.YYYY")
-
 
 
 class Record:
@@ -103,21 +103,24 @@ class AddressBook(UserDict):
 
         return result
 
-
-
     def __str__(self):
         return '\n'.join(str(record) for record in self.data.values())
 
+
+
 def save_data(book, filename="addressbook.pkl"):
-        with open(filename, "wb") as f:
-            pickle.dump(book, f)
+    with open(filename, "wb") as f:
+        pickle.dump(book, f)
+
 
 def load_data(filename="addressbook.pkl"):
     try:
         with open(filename, "rb") as f:
-             return pickle.load(f)
+            return pickle.load(f)
     except FileNotFoundError:
-            return AddressBook()
+        return AddressBook()
+
+
 
 
 def input_error(func):
@@ -138,6 +141,7 @@ def input_error(func):
 def parse_input(user_input):
     cmd, *args = user_input.strip().lower().split()
     return cmd, args
+
 
 
 @input_error
@@ -162,7 +166,6 @@ def change_contact(args, book):
     return "Phone updated."
 
 
-
 @input_error
 def get_phone(args, book):
     name = args[0]
@@ -185,16 +188,13 @@ def add_birthday(args, book):
     return "Birthday added."
 
 
-
 @input_error
 def show_birthday(args, book):
     name = args[0]
     record = book.find(name)
     if record.birthday:
         return f"{name}'s birthday is {record.birthday.value}"
-
     return "Birthday not set."
-
 
 
 @input_error
@@ -205,41 +205,50 @@ def birthdays(args, book):
     return '\n'.join([f"{r['name']}: {r['birthday']}" for r in upcoming])
 
 
+class UserInterface(ABC):
+    @abstractmethod
+    def run(self, book: AddressBook):
+        pass
+
+
+class ConsoleInterface(UserInterface):
+    def run(self, book: AddressBook):
+        print("Welcome to the assistant bot!")
+        while True:
+            user_input = input("Enter a command: ").strip()
+            if not user_input:
+                print("Please enter a command.")
+                continue
+
+            command, args = parse_input(user_input)
+
+            if command in ["close", "exit"]:
+                save_data(book)
+                print("Good bye!")
+                break
+            elif command == "hello":
+                print("How can I help you?")
+            elif command == "add":
+                print(add_contact(args, book))
+            elif command == "change":
+                print(change_contact(args, book))
+            elif command == "phone":
+                print(get_phone(args, book))
+            elif command == "all":
+                print(get_all(args, book))
+            elif command == "add-birthday":
+                print(add_birthday(args, book))
+            elif command == "show-birthday":
+                print(show_birthday(args, book))
+            elif command == "birthdays":
+                print(birthdays(args, book))
+            else:
+                print("Invalid command.")
+
 def main():
     book = load_data()
-    print("Welcome to the assistant bot!")
-
-    while True:
-        user_input = input("Enter a command: ").strip()
-        if not user_input:
-            print("Please enter a command.")
-            continue
-
-        command, args = parse_input(user_input)
-
-        if command in ["close", "exit"]:
-            save_data(book)
-            print("Good bye!")
-            break
-        elif command == "hello":
-            print("How can I help you?")
-        elif command == "add":
-            print(add_contact(args, book))
-        elif command == "change":
-            print(change_contact(args, book))
-        elif command == "phone":
-            print(get_phone(args, book))
-        elif command == "all":
-            print(get_all(args, book))
-        elif command == "add-birthday":
-            print(add_birthday(args, book))
-        elif command == "show-birthday":
-            print(show_birthday(args, book))
-        elif command == "birthdays":
-            print(birthdays(args, book))
-        else:
-            print("Invalid command.")
-
+    ui = ConsoleInterface()
+    ui.run(book)
 
 
 if __name__ == "__main__":
